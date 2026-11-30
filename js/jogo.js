@@ -33,13 +33,14 @@ const elFade = document.getElementById('fade');
 
 /* ---------- Imagens ----------
    Se o arquivo ainda não existir, aparece uma caixa com o nome dele. */
-function colocarCenario(arquivo) {
+function colocarCenario(arquivo, reserva) {
   const caixa = document.getElementById('cenario');
   caixa.innerHTML = '';
   const img = new Image();
   img.className = 'fundo';
   img.alt = '';
   img.onerror = () => {
+    if (reserva) { colocarCenario(reserva); return; } /* imagem ainda não criada: usa o cenário reserva */
     caixa.innerHTML = '<div class="placeholder-fundo">' + arquivo + '</div>';
   };
   img.src = 'assets/bg/' + arquivo + '.png';
@@ -198,7 +199,7 @@ function avancar() {
 function executarPasso(p) {
   if (p.irPara) { trocarDeCena(p.irPara); return; }
   if (p.gameover) { mostrarGameOver(p.gameover); return; }
-  if (p.fundo) colocarCenario(p.fundo);
+  if (p.fundo) colocarCenario(p.fundo, p.fundoReserva);
   if ('esqClasse' in p) classes.esq = p.esqClasse;
   if ('dirClasse' in p) classes.dir = p.dirClasse;
   if ('esq' in p) colocarPersonagem('esq', p.esq);
