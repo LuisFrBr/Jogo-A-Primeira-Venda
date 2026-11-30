@@ -32,18 +32,26 @@ const elTexto = document.getElementById('texto');
 const elFade = document.getElementById('fade');
 
 /* ---------- Imagens ----------
-   Se o arquivo ainda não existir, aparece uma caixa com o nome dele. */
+   Carrega com novas tentativas: em conexões lentas uma imagem pode falhar na primeira vez. */
+function carregarImagem(img, src, aoCarregar, aoFalhar, tentativas = 10) {
+  img.onload = aoCarregar;
+  img.onerror = () => {
+    if (tentativas > 1) setTimeout(() => carregarImagem(img, src.split('?')[0] + '?t=' + tentativas, aoCarregar, aoFalhar, tentativas - 1), 250 + (10 - tentativas) * 150);
+    else if (aoFalhar) aoFalhar();
+  };
+  img.src = src;
+}
+/* Se o arquivo não existir mesmo, aparece uma caixa com o nome dele. */
 function colocarCenario(arquivo, reserva) {
   const caixa = document.getElementById('cenario');
   caixa.innerHTML = '';
   const img = new Image();
   img.className = 'fundo';
   img.alt = '';
-  img.onerror = () => {
+  carregarImagem(img, 'assets/bg/' + arquivo + '.png', null, () => {
     if (reserva) { colocarCenario(reserva); return; } /* imagem ainda não criada: usa o cenário reserva */
     caixa.innerHTML = '<div class="placeholder-fundo">' + arquivo + '</div>';
-  };
-  img.src = 'assets/bg/' + arquivo + '.png';
+  });
   caixa.appendChild(img);
 }
 
@@ -82,7 +90,7 @@ function colocarPersonagem(lado, arquivo) {
   img.alt = arquivo;
   img.style.height = ALTURA_BASE * (ALTURAS[prefixo] || 1) + 'em';
   if (deveEspelhar(prefixo, lado)) img.classList.add('espelhado');
-  img.onload = () => {
+  const aoCarregar = () => {
     if (token !== tokens[lado]) return;
     caixa.replaceChildren(img); /* a imagem antiga só sai quando a nova já está pronta */
     if (entrando) {
@@ -90,10 +98,9 @@ function colocarPersonagem(lado, arquivo) {
       caixa.addEventListener('animationend', () => caixa.classList.remove('entrando-' + lado), { once: true });
     }
   };
-  img.onerror = () => {
+  carregarImagem(img, 'assets/personagens/' + arquivo + '.png', aoCarregar, () => {
     if (token === tokens[lado]) caixa.innerHTML = '<div class="placeholder">' + arquivo + '</div>';
-  };
-  img.src = 'assets/personagens/' + arquivo + '.png';
+  });
 }
 
 /* Retrato da caixa de diálogo. Vozes sem imagem (cliente, colega) mostram uma silhueta anônima. */
@@ -112,15 +119,11 @@ function atualizarRetrato(quem) {
 
   const mostrar = (img) => { caixa.classList.remove('anonimo'); caixa.replaceChildren(img); };
   const img = new Image();
-  img.onload = () => mostrar(img);
-  img.onerror = () => { /* sem retrato pronto: usa um recorte do personagem */
-    const corpo = new Image();
+  carregarImagem(img, 'assets/retratos/' + arquivo + '.png', () => mostrar(img), () => {
+    const corpo = new Image(); /* sem retrato pronto: usa um recorte do personagem */
     corpo.className = 'corpo';
-    corpo.onload = () => mostrar(corpo);
-    corpo.onerror = () => mostrarSilhueta(caixa);
-    corpo.src = 'assets/personagens/' + arquivo + '.png';
-  };
-  img.src = 'assets/retratos/' + arquivo + '.png';
+    carregarImagem(corpo, 'assets/personagens/' + arquivo + '.png', () => mostrar(corpo), () => mostrarSilhueta(caixa));
+  });
 }
 
 /* Carrega antes as imagens da próxima cena, para não aparecer fundo vazio na troca. */
@@ -138,11 +141,16 @@ function precarregarTudo() {
   const personagens = new Set();
   Object.values(CENAS).forEach((c) => coletarImagens(c.passos, fundos, personagens));
   Object.values(FINAIS).forEach((f) => coletarImagens(f, fundos, personagens));
-  fundos.forEach((n) => { new Image().src = 'assets/bg/' + n + '.png'; });
-  personagens.forEach((n) => {
-    new Image().src = 'assets/personagens/' + n + '.png';
-    new Image().src = 'assets/retratos/' + n + '.png';
-  });
+  /* Carrega aos poucos (3 por vez) para não sobrecarregar a conexão. */
+  const lista = [...fundos].map((n) => 'assets/bg/' + n + '.png');
+  personagens.forEach((n) => lista.push('assets/personagens/' + n + '.png', 'assets/retratos/' + n + '.png'));
+  const proxima = () => {
+    const src = lista.shift();
+    if (!src) return;
+    const img = new Image();
+    carregarImagem(img, src, proxima, proxima, 2);
+  };
+  for (let i = 0; i < 3; i++) proxima();
 }
 
 /* ---------- Dinheiro e barra do PS5 ---------- */
