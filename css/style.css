@@ -49,7 +49,7 @@ body {
 }
 #personagem-esq { left: 10em; }
 #personagem-dir { right: 14em; }
-.personagem img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.personagem img { max-width: none; max-height: 100%; object-fit: contain; }
 .personagem img.espelhado { transform: scaleX(-1); }
 .placeholder {
   width: 80%;
@@ -372,3 +372,30 @@ body {
   transform: translate(.08em, .08em);
   box-shadow: .17em .17em 0 #000;
 }
+/* ---------- Vitória, Game Over e créditos ---------- */
+.tela .botoes { display: flex; gap: 1.2em; margin-top: .6em; }
+#tela-final.derrota {
+  background:
+    radial-gradient(circle at 50% 30%, rgba(255, 60, 60, .35), transparent 60%),
+    linear-gradient(160deg, #120404 0%, #3a0b0b 55%, #6b1010 100%);
+}
+#tela-final.derrota h1 { color: #ff4b4b; }
+#tela-final.derrota .dica { max-width: 34em; font-weight: normal; }
+#tela-creditos {
+  gap: .6em;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, .25), transparent 50%),
+    linear-gradient(135deg, #ff3d9a 0%, #2f6bff 52%, #ff3b3b 100%);
+}
+#tela-creditos h1 {
+  font-family: "Pricedown", "Titan One", Impact, sans-serif; font-weight: 400; font-size: 7em; color: #fff;
+  text-shadow: .04em .04em 0 #000, -.03em -.03em 0 #000, .03em -.03em 0 #000, -.03em .03em 0 #000;
+}
+#tela-creditos .painel { padding: 1em 2.4em; border: .15em solid #fff; background: rgba(10, 10, 35, .62); text-align: left; }
+#tela-creditos .painel p { font-size: 1.8em; line-height: 1.6; }
+#tela-creditos .sub { font-family: "Titan One", sans-serif; text-shadow: .06em .06em 0 #000; }
+#tela-creditos .grande {
+  padding: .4em 1.8em; border: .12em solid #000; border-radius: 0; background: #fff; color: #111;
+  font-family: "Titan One", sans-serif; font-weight: 400; box-shadow: .25em .25em 0 #000;
+}
+#tela-creditos .grande:hover { background: #ffe14d; }

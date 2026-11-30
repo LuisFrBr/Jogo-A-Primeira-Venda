@@ -17,7 +17,11 @@ imagens = {}
 for arq in sorted(Path('assets/personagens').glob('*.png')):
     img = Image.open(arq).convert('RGBA')
     alfa = img.getchannel('A').point(lambda v: 255 if v > 10 else 0)
-    imagens[arq] = (img, alfa, alfa.getbbox())
+    caixa = alfa.getbbox()
+    if not caixa:
+        print('AVISO: imagem vazia, pulei', arq.name)
+        continue
+    imagens[arq] = (img, alfa, caixa)
 
 # O tamanho da cabeça é o mesmo em todas as expressões de um personagem (usa a mediana).
 alturas = {}

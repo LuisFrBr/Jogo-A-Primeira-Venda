@@ -1,7 +1,7 @@
 /* A Primeira Venda: motor do jogo. As cenas ficam em cenas.js e cenas2.js. */
 
 const META = 3500;
-const LIMITE_FANTASTICO = 4800;
+const LIMITE_FANTASTICO = 4600;
 const VELOCIDADE = 20; /* milissegundos por letra */
 
 let dinheiro = 300;
@@ -184,6 +184,10 @@ function terminarDigitacao() {
 }
 
 /* ---------- Passos e cenas ---------- */
+const DINHEIRO_INICIAL = 300;
+let ganhos = {}; /* ganho da última escolha feita em cada cena (voltar a uma cena não soma duas vezes) */
+let visitadas = new Set();
+
 function avancar() {
   if (!jogando || trocando || aguardandoEscolha) return;
   if (digitando) { terminarDigitacao(); return; }
@@ -192,6 +196,8 @@ function avancar() {
 }
 
 function executarPasso(p) {
+  if (p.irPara) { trocarDeCena(p.irPara); return; }
+  if (p.gameover) { mostrarGameOver(p.gameover); return; }
   if (p.fundo) colocarCenario(p.fundo);
   if ('esqClasse' in p) classes.esq = p.esqClasse;
   if ('dirClasse' in p) classes.dir = p.dirClasse;
@@ -207,25 +213,39 @@ function executarPasso(p) {
 
 function iniciarCena(id) {
   cenaAtual = id;
-  fila = CENAS[id].passos.slice();
   classes.esq = '';
   classes.dir = '';
+  let passos = CENAS[id].passos.slice();
+  /* Ao voltar a uma cena já vista, pula a apresentação e vai direto à decisão. */
+  if (visitadas.has(id)) {
+    const i = passos.findIndex((p) => p.escolhas);
+    if (i > 0) {
+      const visual = {};
+      passos.slice(0, i).forEach((p) => {
+        ['fundo', 'esq', 'dir', 'esqClasse', 'dirClasse'].forEach((k) => { if (k in p) visual[k] = p[k]; });
+      });
+      passos = [{ ...visual, estilo: 'acao', texto: CENAS[id].retorno || 'De volta. Hora de decidir de novo.' }, ...passos.slice(i)];
+    }
+  }
+  visitadas.add(id);
+  fila = passos;
   avancar();
+}
+
+function trocarDeCena(id) {
+  trocando = true;
+  elFade.classList.add('ativo');
+  setTimeout(() => {
+    trocando = false;
+    iniciarCena(id);
+    elFade.classList.remove('ativo');
+  }, 550);
 }
 
 function terminarCena() {
   const cena = CENAS[cenaAtual];
-  if (cena.proxima) {
-    trocando = true;
-    elFade.classList.add('ativo');
-    setTimeout(() => {
-      trocando = false;
-      iniciarCena(cena.proxima);
-      elFade.classList.remove('ativo');
-    }, 550);
-  } else if (cena.final) {
-    mostrarFim();
-  }
+  if (cena.proxima) trocarDeCena(cena.proxima);
+  else if (cena.final) mostrarFim();
 }
 
 /* ---------- Escolhas (a ordem é embaralhada) ---------- */
@@ -254,32 +274,70 @@ function mostrarEscolhas(lista) {
   conteudo.classList.add('modo-escolhas');
 }
 
+function recalcularDinheiro() {
+  dinheiro = DINHEIRO_INICIAL + Object.values(ganhos).reduce((a, b) => a + b, 0);
+}
+
 function escolher(item) {
   aguardandoEscolha = false;
   conteudo.classList.remove('modo-escolhas');
-  dinheiro += item.saldo;
+  const antes = dinheiro;
+  ganhos[cenaAtual] = item.saldo || 0;
+  recalcularDinheiro();
   atualizarHUD();
-  mostrarGanho(item.saldo);
-  fila.unshift(...item.resultado);
+  mostrarGanho(dinheiro - antes);
+  const depois = item.gameover ? [{ gameover: item.gameover }] : item.vai ? [{ irPara: item.vai }] : [];
+  fila.unshift(...item.resultado, ...depois);
   avancar();
 }
 
-/* ---------- Final (depende só do dinheiro) ---------- */
+/* ---------- Final, Game Over e créditos ---------- */
 function decidirFinal() {
   finalChave = dinheiro >= LIMITE_FANTASTICO ? 'fantastico' : dinheiro >= META ? 'bom' : 'ruim';
   fila.unshift(...FINAIS[finalChave]);
   avancar();
 }
 
+function abrirTela(id) {
+  jogando = false;
+  ['tela-inicial', 'tela-final', 'tela-creditos'].forEach((t) => { document.getElementById(t).hidden = t !== id; });
+}
+
 function mostrarFim() {
   const [titulo, subtitulo] = TELA_FINAL[finalChave];
+  const venceu = finalChave !== 'ruim';
+  const tela = document.getElementById('tela-final');
+  tela.className = 'tela ' + (venceu ? 'vitoria' : 'derrota');
   document.getElementById('final-titulo').textContent = titulo;
   document.getElementById('final-sub').textContent = subtitulo;
   document.getElementById('final-dinheiro').textContent =
     'Dinheiro final: R$ ' + dinheiro.toLocaleString('pt-BR') + ' (meta: R$ ' + META.toLocaleString('pt-BR') + ')';
-  document.getElementById('final-licoes').innerHTML = LICOES.map((l) => '<li>' + l + '</li>').join('');
-  jogando = false;
-  document.getElementById('tela-final').hidden = false;
+  document.getElementById('btn-creditos').hidden = !venceu;
+  document.getElementById('btn-reiniciar').textContent = venceu ? 'Jogar de novo' : 'Recomeçar do início';
+  abrirTela('tela-final');
+}
+
+function mostrarGameOver(go) {
+  const tela = document.getElementById('tela-final');
+  tela.className = 'tela derrota';
+  document.getElementById('final-titulo').textContent = 'GAME OVER';
+  document.getElementById('final-sub').textContent = go.titulo;
+  document.getElementById('final-dinheiro').textContent = go.mensagem;
+  document.getElementById('btn-creditos').hidden = true;
+  document.getElementById('btn-reiniciar').textContent = 'Recomeçar do início';
+  abrirTela('tela-final');
+}
+
+function voltarAoInicio() {
+  clearInterval(temporizador);
+  dinheiro = DINHEIRO_INICIAL; ganhos = {}; visitadas = new Set();
+  fila = []; cenaAtual = null; finalChave = null;
+  digitando = false; aguardandoEscolha = false; trocando = false;
+  conteudo.classList.remove('modo-escolhas');
+  elNome.textContent = ''; elTexto.textContent = '';
+  ['esq', 'dir'].forEach((l) => { estado[l] = null; document.getElementById('personagem-' + l).innerHTML = ''; });
+  atualizarHUD();
+  abrirTela('tela-inicial');
 }
 
 /* ---------- Controles ---------- */
@@ -305,12 +363,14 @@ document.getElementById('aba-objetivos').addEventListener('click', () => {
 });
 
 document.getElementById('btn-comecar').addEventListener('click', () => {
-  document.getElementById('tela-inicial').hidden = true;
+  abrirTela(null);
   jogando = true;
   iniciarCena('cena1');
 });
 
-document.getElementById('btn-reiniciar').addEventListener('click', () => location.reload());
+document.getElementById('btn-reiniciar').addEventListener('click', voltarAoInicio);
+document.getElementById('btn-creditos').addEventListener('click', () => abrirTela('tela-creditos'));
+document.getElementById('btn-voltar-inicio').addEventListener('click', voltarAoInicio);
 
 /* ---------- Início ---------- */
 atualizarHUD();
